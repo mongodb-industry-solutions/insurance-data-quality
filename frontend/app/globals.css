@@ -1,2 +1,30 @@
 @import "tailwindcss";
 @import "@via-ds/components/index.css";
+
+/*
+ * Tailwind v4 (lightningcss) rewrites the Via tokens' light-dark() into a polyfill driven by the
+ * --lightningcss-light / --lightningcss-dark toggles. Via only sets those on ViaProvider's wrapper,
+ * but the --via-color-* tokens are resolved at :root, so outside Via components they compute to an
+ * invalid "light dark" pair and var(--via-color-...) is ignored. Setting the toggles on :root fixes it.
+ * Light only: keep in sync with ViaProvider colorScheme="light" in app/providers.js.
+ */
+:root {
+  color-scheme: light;
+  --lightningcss-light: initial;
+  --lightningcss-dark: ;
+}
+
+/*
+ * Header-only fonts (loaded with next/font in app/layout.js): PT Serif Bold for the title,
+ * Inter for the rest of the header. Overriding the Via font token on the header element also
+ * switches the Via components inside it (Reset button, API badge) without touching the rest of the app.
+ */
+.app-header {
+  --via-font-family-body: var(--font-inter), Inter, "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--via-font-family-body);
+}
+
+.display-serif {
+  font-family: var(--font-pt-serif), "PT Serif", Georgia, serif;
+  font-weight: 700;
+}
