@@ -8,7 +8,7 @@ from bson.decimal128 import Decimal128
 from dotenv import load_dotenv
 from openpyxl import load_workbook
 from pymongo import ReplaceOne, UpdateOne
-from pymongo.errors import BulkWriteError
+from pymongo.errors import BulkWriteError, WriteError
 
 from db.mdb import MongoDBConnector
 
@@ -26,9 +26,17 @@ SCRIPT_VERSION = "smoker_map_v1"
 
 
 def _date(value):
-    """Excel date -> UTC datetime (stored as BSON Date), or None."""
+    """Excel date (or an ISO "YYYY-MM-DD" string typed in during review) -> UTC datetime (BSON Date), or None.
+
+    Raises ValueError for text that is not a date; the row is then quarantined.
+    """
     if value is None:
         return None
+    if isinstance(value, str):
+        text = value.strip()
+        if text == "":
+            return None
+        value = datetime.fromisoformat(text)
     return datetime(value.year, value.month, value.day, tzinfo=timezone.utc)
 
 
@@ -294,6 +302,53 @@ def update_quarantined_row(doc_id: str, raw_row: dict) -> dict:
     finally:
         connector.client.close()
     return _to_json(updated)
+
+
+def recheck_quarantined_row(doc_id: str) -> dict:
+    """Run the checks again on a quarantined row and, if it now passes, release it to the live collection.
+
+    The row's raw fields are mapped to a policy document and written to the policies collection, so the
+    same schema validation applies as in the original load. On success the quarantine entry is removed.
+    On failure the entry stays in quarantine and its failure (reason and details) is replaced with the
+    new one, so the reviewer sees what is still wrong.
+
+    Returns:
+        dict: {"status": "released", "policyId": ...} or {"status": "still_blocked", "failure": {...}}.
+    """
+    connector = MongoDBConnector(database_name=os.getenv("DATABASE"))
+    try:
+        quarantine = connector.get_collection(os.getenv("QUARANTINECOLLECTION"))
+        existing = quarantine.find_one({"_id": ObjectId(doc_id)})
+        if existing is None:
+            raise LookupError(f"quarantined row {doc_id} not found")
+
+        failure = None
+        try:
+            document = _row_to_document(existing.get("rawRow", {}))
+        except Exception as e:
+            failure = {"reason": f"mapping error: {e!r}", "details": None}
+        else:
+            try:
+                connector.get_collection(os.getenv("POLICIESCOLLECTION")).replace_one(
+                    {"_id": document["_id"]}, document, upsert=True
+                )
+            except WriteError as e:
+                failure = {
+                    "reason": (e.details or {}).get("errmsg", str(e)),
+                    "details": ((e.details or {}).get("errInfo") or {}).get("details"),
+                }
+
+        if failure is None:
+            quarantine.delete_one({"_id": existing["_id"]})
+            return {"status": "released", "policyId": document["_id"]}
+
+        quarantine.update_one(
+            {"_id": existing["_id"]},
+            {"$set": {"failure": failure, "recheckedAt": datetime.now(timezone.utc)}},
+        )
+        return {"status": "still_blocked", "failure": _to_json(failure)}
+    finally:
+        connector.client.close()
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@ export function Providers({ children }) {
   return (
     <ViaProvider colorScheme="light">
       <MigrationDataProvider>{children}</MigrationDataProvider>
-      <Toaster />
+      <Toaster className="toaster-center" />
     </ViaProvider>
   );
 }

@@ -14,6 +14,7 @@ async function request(path, options) {
 
 export const loadPolicies = () => request("/policies/load", { method: "POST" });
 export const clearPolicies = () => request("/policies", { method: "DELETE" });
+export const recheckQuarantined = (id) => request(`/policies/quarantine/${id}/recheck`, { method: "POST" });
 export const getPolicies = () => request("/policies");
 export const getQuarantined = () => request("/policies/quarantine");
 export const updateQuarantined = (id, rawRow) =>

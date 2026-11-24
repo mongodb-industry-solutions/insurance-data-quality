@@ -13,6 +13,7 @@ from db.policy_loader import (
     list_policies,
     list_quarantined,
     load_policies_from_excel,
+    recheck_quarantined_row,
     update_quarantined_row,
 )
 
@@ -67,6 +68,16 @@ def patch_quarantined(doc_id: str, body: QuarantineUpdate):
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to update quarantined row: {e}")
+
+@app.post("/policies/quarantine/{doc_id}/recheck")
+def recheck_quarantined(doc_id: str):
+    # Re-runs the checks on an edited row; if it passes it moves to the live policies collection.
+    try:
+        return recheck_quarantined_row(doc_id)
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to re-check the quarantined row: {e}")
 
 @app.delete("/policies")
 def delete_all_policies():

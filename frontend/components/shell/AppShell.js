@@ -18,7 +18,7 @@ import AboutTab from "@/components/about/AboutTab";
 import OverviewTab from "@/components/overview/OverviewTab";
 import AppHeader from "@/components/shell/AppHeader";
 import TabPlaceholder from "@/components/shell/TabPlaceholder";
-import QuarantineLayoutSkeleton from "@/components/quarantine/QuarantineLayoutSkeleton";
+import QuarantineTab from "@/components/quarantine/QuarantineTab";
 import { useAppShell } from "@/components/shell/useAppShell";
 import { useMigrationData } from "@/lib/MigrationDataContext";
 
@@ -113,14 +113,14 @@ export default function AppShell() {
                   <OverviewTab onNavigate={shell.handleTabChange} />
                 ) : tab.id === INGESTION_TAB_ID ? (
                   <IngestionTab onNavigate={shell.handleTabChange} />
+                ) : tab.id === QUARANTINE_TAB_ID ? (
+                  <QuarantineTab onNavigate={shell.handleTabChange} />
                 ) : tab.id === POLICIES_TAB_ID ? (
                   <PoliciesTab onNavigate={shell.handleTabChange} />
                 ) : tab.id === ABOUT_TAB_ID ? (
                   <AboutTab onNavigate={shell.handleTabChange} />
                 ) : (
-                  <TabPlaceholder tab={tab}>
-                    {tab.id === QUARANTINE_TAB_ID && <QuarantineLayoutSkeleton />}
-                  </TabPlaceholder>
+                  <TabPlaceholder tab={tab} />
                 )}
               </TabPanel>
             ))}
