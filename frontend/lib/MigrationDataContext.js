@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { clearPolicies, getPolicies, getQuarantined } from "@/lib/api";
+import { clearPolicies, getPolicies, getQuarantined, loadPolicies } from "@/lib/api";
 
 const MigrationDataContext = createContext(null);
 
@@ -14,6 +14,7 @@ export function MigrationDataProvider({ children }) {
   const [quarantine, setQuarantine] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [lastLoad, setLastLoad] = useState(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -30,6 +31,14 @@ export function MigrationDataProvider({ children }) {
 
   const reset = useCallback(async () => {
     const result = await clearPolicies();
+    setLastLoad(null);
+    await refresh();
+    return result;
+  }, [refresh]);
+
+  const load = useCallback(async () => {
+    const result = await loadPolicies();
+    setLastLoad({ ...result, at: new Date() });
     await refresh();
     return result;
   }, [refresh]);
@@ -39,8 +48,8 @@ export function MigrationDataProvider({ children }) {
   }, [refresh]);
 
   const value = useMemo(
-    () => ({ live, quarantine, isLoading, error, isConnected: error === null, refresh, reset }),
-    [live, quarantine, isLoading, error, refresh, reset]
+    () => ({ live, quarantine, isLoading, error, isConnected: error === null, lastLoad, refresh, reset, load }),
+    [live, quarantine, isLoading, error, lastLoad, refresh, reset, load]
   );
 
   return <MigrationDataContext.Provider value={value}>{children}</MigrationDataContext.Provider>;
@@ -48,8 +57,11 @@ export function MigrationDataProvider({ children }) {
 
 /**
  * Access the shared migration data. Must be used inside MigrationDataProvider.
+ * `lastLoad` is the result of the most recent migration load ({read, inserted, updated, quarantined, at}),
+ * or null if none has run since the page loaded or the last reset. `load` runs a migration load.
  * @returns {{live: object[], quarantine: object[], isLoading: boolean, error: string|null,
- *   isConnected: boolean, refresh: () => Promise<void>, reset: () => Promise<object>}}
+ *   isConnected: boolean, lastLoad: object|null, refresh: () => Promise<void>,
+ *   reset: () => Promise<object>, load: () => Promise<object>}}
  */
 export function useMigrationData() {
   const context = useContext(MigrationDataContext);

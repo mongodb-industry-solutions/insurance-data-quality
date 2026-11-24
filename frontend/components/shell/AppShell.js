@@ -3,7 +3,15 @@
 import { Badge } from "@via-ds/components/badge";
 import { Tab, TabList, TabPanel, TabPanels, Tabs } from "@via-ds/components/tabs";
 import { Icon } from "@via-ds/icons";
-import { ABOUT_TAB_ID, OVERVIEW_TAB_ID, QUARANTINE_TAB_ID, STORY_TABS, TABS } from "@/lib/const/appConfig";
+import {
+  ABOUT_TAB_ID,
+  INGESTION_TAB_ID,
+  OVERVIEW_TAB_ID,
+  QUARANTINE_TAB_ID,
+  STORY_TABS,
+  TABS,
+} from "@/lib/const/appConfig";
+import IngestionTab from "@/components/ingestion/IngestionTab";
 import AboutTab from "@/components/about/AboutTab";
 import OverviewTab from "@/components/overview/OverviewTab";
 import AppHeader from "@/components/shell/AppHeader";
@@ -101,6 +109,8 @@ export default function AppShell() {
               <TabPanel key={tab.id}>
                 {tab.id === OVERVIEW_TAB_ID ? (
                   <OverviewTab onNavigate={shell.handleTabChange} />
+                ) : tab.id === INGESTION_TAB_ID ? (
+                  <IngestionTab onNavigate={shell.handleTabChange} />
                 ) : tab.id === ABOUT_TAB_ID ? (
                   <AboutTab onNavigate={shell.handleTabChange} />
                 ) : (

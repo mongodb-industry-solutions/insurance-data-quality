@@ -8,7 +8,11 @@ export const CONTEXT_CHIPS = [
   { id: "system", icon: "Database", label: "Source system", value: "LEGACY_PAS" },
 ];
 
+/** Worksheet the backend reads (SHEET_NAME in backend/db/policy_loader.py). */
+export const SOURCE_SHEET = "Migrated_Policies";
+
 export const OVERVIEW_TAB_ID = "overview";
+export const INGESTION_TAB_ID = "ingestion";
 export const ABOUT_TAB_ID = "about";
 export const DEFAULT_TAB_ID = OVERVIEW_TAB_ID;
 export const QUARANTINE_TAB_ID = "quarantine";

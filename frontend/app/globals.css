@@ -24,6 +24,13 @@
   font-family: var(--via-font-family-body);
 }
 
+/* Mid-bright green fill for a Via ProgressBar (Via's default is blue). Applied to the root and its children
+   because Via declares the variable on its own root class. */
+.progress-bright-green,
+.progress-bright-green * {
+  --progress-track-fill: var(--via-color-green-500);
+}
+
 /* Pushes the About tab to the right end of the tab bar, with a divider from the demo tabs. */
 .tab-pushed-right {
   margin-left: auto;
