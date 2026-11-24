@@ -5,6 +5,7 @@ import { Card } from "@via-ds/components/card";
 import { Tab, TabList, TabPanel, TabPanels, Tabs } from "@via-ds/components/tabs";
 import { Body, Description, H2, Label } from "@via-ds/components/typography";
 import ManualEdit from "@/components/quarantine/ManualEdit";
+import { rowLabel } from "@/lib/quarantineModel";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
@@ -18,7 +19,7 @@ export default function ReviewWorkspace({ entry, quarantine }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <Label>
-            Row {entry.sourceRow} · {entry.sourceFile}
+            {rowLabel(entry)} · {entry.sourceFile}
           </Label>
           <H2>{entry.policyId}</H2>
           <Body>{entry.issues.map((issue) => issue.title).join(" · ")}</Body>

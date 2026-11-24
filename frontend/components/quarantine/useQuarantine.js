@@ -40,7 +40,7 @@ export function useQuarantine() {
   const [notice, setNotice] = useState(null);
 
   const entries = useMemo(
-    () => quarantine.map(toEntry).sort((a, b) => (a.sourceRow ?? 0) - (b.sourceRow ?? 0)),
+    () => quarantine.map(toEntry).sort((a, b) => (a.sourceRow ?? Infinity) - (b.sourceRow ?? Infinity) || String(a.policyId).localeCompare(String(b.policyId))),
     [quarantine]
   );
 
@@ -104,15 +104,15 @@ export function useQuarantine() {
         setNotice({
           tone: "success",
           title: "Saved! Your policy is now live",
-          text: `${outcome.policyId} passed every check and moved to Policies.`,
+          text: `Great work. ${outcome.policyId} passed every check and has moved to Policies.`,
         });
         setTimeout(() => setNotice(null), NOTICE_MS);
       } else {
         const entryId = selected.id;
         setNotice({
           tone: "error",
-          title: "Oops! Some changes are still needed",
-          text: "Your fix was saved, but the row still has a problem. We'll show you exactly where.",
+          title: "Almost there! A few changes are still needed",
+          text: "Your fix was saved, but this row still has a problem. No worries, we'll point you to exactly what is left to fix.",
         });
         setTimeout(() => {
           setNotice(null);

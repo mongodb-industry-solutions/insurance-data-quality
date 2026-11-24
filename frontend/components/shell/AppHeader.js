@@ -66,9 +66,12 @@ export default function AppHeader({
           </div>
 
           <div className="flex items-center gap-3">
-            <Badge variant={isConnected ? "success" : "error"} showIcon>
-              {isConnected ? "API connected" : "API unreachable"}
-            </Badge>
+            {/* Only shown when something is wrong; no badge while the API is reachable. */}
+            {!isConnected && (
+              <Badge variant="error" showIcon>
+                API unreachable
+              </Badge>
+            )}
             <ResetDialog
               isOpen={isResetOpen}
               onOpenChange={onResetOpenChange}

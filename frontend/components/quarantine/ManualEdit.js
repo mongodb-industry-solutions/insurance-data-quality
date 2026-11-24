@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { Button } from "@via-ds/components/button";
 import { TextField } from "@via-ds/components/text-field";
 import { Body, Description } from "@via-ds/components/typography";
-import { formatLine, normalize } from "@/lib/quarantineModel";
+import { formatLine, normalize, rowLabel } from "@/lib/quarantineModel";
 
 const RED_BG = "var(--via-color-background-accent-red)";
 const GREEN_BG = "var(--via-color-background-accent-green)";
@@ -115,7 +115,7 @@ export default function ManualEdit({ entry, quarantine }) {
           }}
         >
           <span>
-            {entry.sourceFile} · row {entry.sourceRow}
+            {entry.sourceFile} · {rowLabel(entry).toLowerCase()}
           </span>
           <span style={{ color: "var(--via-color-text-secondary)" }}>{columns.length} fields</span>
         </div>

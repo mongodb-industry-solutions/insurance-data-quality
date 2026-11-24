@@ -24,6 +24,15 @@
   font-family: var(--via-font-family-body);
 }
 
+/* Reset demo button in the header: light red, since it deletes data. Uses Via's button variables. */
+.reset-button.reset-button {
+  --button-background-light: var(--via-color-background-accent-red);
+  --button-hover-background-light: color-mix(in srgb, var(--via-color-background-accent-red) 75%, var(--via-color-icon-accent-red));
+  --button-border-color-light: color-mix(in srgb, var(--via-color-icon-accent-red) 35%, transparent);
+  --button-hover-border-color-light: var(--via-color-icon-accent-red);
+  --button-text-color-light: var(--via-color-icon-accent-red);
+}
+
 /* Mid-bright green fill for a Via ProgressBar (Via's default is blue). Applied to the root and its children
    because Via declares the variable on its own root class. */
 .progress-bright-green,
@@ -91,6 +100,11 @@
 /* Policy detail drawer: about a third of the screen (Via's default is 432px). */
 .policy-drawer {
   --drawer-width: clamp(480px, 34vw, 800px);
+}
+
+/* Taller main tab bar (Via's default tab is shorter). */
+.app-tab.app-tab {
+  min-block-size: 64px;
 }
 
 /* Pushes the About tab to the right end of the tab bar, with a divider from the demo tabs. */

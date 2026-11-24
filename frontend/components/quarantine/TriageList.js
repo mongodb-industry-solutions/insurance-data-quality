@@ -5,6 +5,7 @@ import { Card } from "@via-ds/components/card";
 import { SearchField } from "@via-ds/components/search-field";
 import { Body, Description, H3 } from "@via-ds/components/typography";
 import FilterPills from "@/components/policies/FilterPills";
+import { rowLabel } from "@/lib/quarantineModel";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
@@ -30,7 +31,7 @@ function TriageItem({ entry, isSelected, onSelect }) {
       </div>
       <Body>{firstIssue.title}</Body>
       <Description>
-        Row {entry.sourceRow} · {plural(entry.issues.length, "issue")}
+        {rowLabel(entry)} · {plural(entry.issues.length, "issue")}
       </Description>
     </button>
   );

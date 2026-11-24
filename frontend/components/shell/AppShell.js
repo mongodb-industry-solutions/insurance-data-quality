@@ -3,8 +3,10 @@
 import { Badge } from "@via-ds/components/badge";
 import { Tab, TabList, TabPanel, TabPanels, Tabs } from "@via-ds/components/tabs";
 import { Icon } from "@via-ds/icons";
+import DataModelTab from "@/components/data-model/DataModelTab";
 import {
   ABOUT_TAB_ID,
+  DATA_MODEL_TAB_ID,
   INGESTION_TAB_ID,
   OVERVIEW_TAB_ID,
   POLICIES_TAB_ID,
@@ -90,7 +92,7 @@ export default function AppShell() {
           <div className="mx-auto w-full max-w-[1440px] px-8">
             <TabList>
               {TABS.map((tab) => (
-                <Tab key={tab.id} className={tab.id === ABOUT_TAB_ID ? "tab-pushed-right" : undefined}>
+                <Tab key={tab.id} className={`app-tab ${tab.id === ABOUT_TAB_ID ? "tab-pushed-right" : ""}`}>
                   <TabLabel tab={tab} stepNumber={STORY_TABS.indexOf(tab) + 1} />
                 </Tab>
               ))}
@@ -113,6 +115,8 @@ export default function AppShell() {
                   <OverviewTab onNavigate={shell.handleTabChange} />
                 ) : tab.id === INGESTION_TAB_ID ? (
                   <IngestionTab onNavigate={shell.handleTabChange} />
+                ) : tab.id === DATA_MODEL_TAB_ID ? (
+                  <DataModelTab />
                 ) : tab.id === QUARANTINE_TAB_ID ? (
                   <QuarantineTab onNavigate={shell.handleTabChange} />
                 ) : tab.id === POLICIES_TAB_ID ? (

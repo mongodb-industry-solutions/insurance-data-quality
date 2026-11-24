@@ -105,6 +105,46 @@ def _row_to_document(row: dict) -> dict:
     }
 
 
+def _document_to_raw_row(doc: dict) -> dict:
+    """Map a live policy document back to the spreadsheet-column shape used by quarantine rows.
+
+    The reverse of _row_to_document, used when a live policy no longer passes the schema rules and has
+    to go back to quarantine for review. Decimal128 amounts become plain numbers.
+    """
+
+    def number(value):
+        return float(value.to_decimal()) if isinstance(value, Decimal128) else value
+
+    insured = doc.get("insured") or {}
+    policy = doc.get("policy") or {}
+    underwriting = doc.get("underwriting") or {}
+    smoker = underwriting.get("smokerStatus") or {}
+    death = doc.get("death") or {}
+    migration = doc.get("migration") or {}
+    return {
+        "Policy_ID": doc.get("_id"),
+        "Legacy_Policy_No": doc.get("legacyPolicyNo"),
+        "Insured_ID": insured.get("insuredId"),
+        "Gender": insured.get("gender"),
+        "Date_of_Birth": insured.get("dateOfBirth"),
+        "Issue_Date": policy.get("issueDate"),
+        "Issue_Age": policy.get("issueAge"),
+        "Product_Type": policy.get("productType"),
+        "Face_Amount": number(policy.get("faceAmount")),
+        "Annual_Premium": number(policy.get("annualPremium")),
+        "Policy_Status": policy.get("status"),
+        "Smoker_Status_Legacy": smoker.get("legacy"),
+        "Smoker_Status_Migrated": smoker.get("migrated"),
+        "Underwriting_Class": underwriting.get("class"),
+        "Medical_Exam_Type": underwriting.get("examType"),
+        "Cotinine_Test_Result": smoker.get("cotinineResult"),
+        "Death_Date": death.get("date"),
+        "Cause_of_Death_Code": death.get("causeCode"),
+        "ICD_Version": death.get("icdVersion"),
+        "Migration_Batch_Date": migration.get("batchDate"),
+    }
+
+
 def _quarantine_entry(source_file, row_number, raw_row, reason, details=None) -> dict:
     """Build the fields stored in the quarantine collection for a row that failed to load."""
     return {

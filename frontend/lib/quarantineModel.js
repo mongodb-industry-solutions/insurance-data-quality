@@ -46,10 +46,16 @@ const DEFAULT_WHY = "The policy record is not valid without it, so it cannot go 
 /** Empty values (null, undefined, blank) compare equal. */
 export const normalize = (value) => (value === null || value === undefined ? "" : String(value).trim());
 
-/** Pattern like ^ACQ-[0-9]{6}$ -> "ACQ- followed by 6 digits". Other patterns are shown as they are. */
-function describePattern(pattern) {
-  const match = /^\^([A-Za-z0-9_-]+)\[0-9\]\{(\d+)\}\$$/.exec(pattern);
-  return match ? `${match[1]} followed by ${match[2]} digits` : `a value matching ${pattern}`;
+/**
+ * Pattern like ^ACQ-[0-9]{6}$ -> "ACQ- followed by 6 digits", ^LEG-[0-9]+$ -> "LEG- followed by digits".
+ * Other patterns are shown as they are.
+ */
+export function describePattern(pattern) {
+  const fixed = /^\^([A-Za-z0-9_-]+)\[0-9\]\{(\d+)\}\$$/.exec(pattern);
+  if (fixed) return `${fixed[1]} followed by ${fixed[2]} digits`;
+  const open = /^\^([A-Za-z0-9_-]+)\[0-9\]\+\$$/.exec(pattern);
+  if (open) return `${open[1]} followed by digits`;
+  return `a value matching ${pattern}`;
 }
 
 function buildIssue({ id, column, path, kind, found, expected, typeWord }) {
@@ -190,6 +196,9 @@ export function parseIssues(entry) {
     }),
   ];
 }
+
+/** "Row 33", or "Live policy" for a row that came back from live data after a rule change (no sheet row). */
+export const rowLabel = (entry) => (entry.sourceRow !== null && entry.sourceRow !== undefined ? `Row ${entry.sourceRow}` : "Live policy");
 
 /** Plain value for display and editing. */
 export const display = (value) => (value === null || value === undefined ? "" : String(value));

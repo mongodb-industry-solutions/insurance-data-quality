@@ -20,7 +20,7 @@ export default function ResetDialog({
 }) {
   return (
     <DialogRoot isOpen={isOpen} onOpenChange={onOpenChange}>
-      <Button>
+      <Button className="reset-button">
         <Icon glyph="Refresh" />
         Reset demo
       </Button>

@@ -16,6 +16,7 @@ from db.policy_loader import (
     recheck_quarantined_row,
     update_quarantined_row,
 )
+from db.schema_rules import get_schema_rules, preview_schema_impact, recheck_live_policies, update_schema_rules
 
 load_dotenv()
 
@@ -78,6 +79,49 @@ def recheck_quarantined(doc_id: str):
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to re-check the quarantined row: {e}")
+
+@app.get("/schema")
+def get_schema():
+    # The schema validation rules currently set on the live policies collection.
+    try:
+        return get_schema_rules()
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to read the schema rules: {e}")
+
+class SchemaUpdate(BaseModel):
+    jsonSchema: dict
+
+@app.put("/schema")
+def put_schema(body: SchemaUpdate):
+    # Replaces the validator of the live policies collection (collMod). Existing documents are not re-validated.
+    try:
+        return update_schema_rules(body.jsonSchema)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to update the schema rules: {e}")
+
+@app.post("/schema/preview")
+def preview_schema(body: SchemaUpdate):
+    # Read only: how many live policies would fail the given schema.
+    try:
+        return preview_schema_impact(body.jsonSchema)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to preview the schema change: {e}")
+
+@app.post("/schema/recheck-live")
+def recheck_live():
+    # Checks every live policy against the current rules; failing ones move to quarantine.
+    try:
+        return recheck_live_policies()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to re-check the live policies: {e}")
 
 @app.delete("/policies")
 def delete_all_policies():
