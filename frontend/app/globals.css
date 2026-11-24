@@ -31,6 +31,11 @@
   --progress-track-fill: var(--via-color-green-500);
 }
 
+/* Policy detail drawer: about a third of the screen (Via's default is 432px). */
+.policy-drawer {
+  --drawer-width: clamp(480px, 34vw, 800px);
+}
+
 /* Pushes the About tab to the right end of the tab bar, with a divider from the demo tabs. */
 .tab-pushed-right {
   margin-left: auto;

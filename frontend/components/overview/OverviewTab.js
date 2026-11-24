@@ -6,6 +6,7 @@ import { Card } from "@via-ds/components/card";
 import { Body, Description, H2, Label } from "@via-ds/components/typography";
 import { Icon } from "@via-ds/icons";
 import { ABOUT_TAB_ID } from "@/lib/const/appConfig";
+import StatTile from "@/components/shared/StatTile";
 import { useOverview } from "@/components/overview/useOverview";
 
 const HERO_COPY = {
@@ -33,15 +34,6 @@ function heroCopy(overview) {
     title: `${overview.percentClean}% of the block is clean and live`,
     body: `${overview.quarantineCount} of ${overview.rowsRead} policies were blocked before they could pollute the live data. Each one is explained in Quarantine, ready to fix.`,
   };
-}
-
-function StatTile({ label, value }) {
-  return (
-    <Card className="flex flex-col gap-3 p-5">
-      <Label>{label}</Label>
-      <p className="text-4xl font-semibold leading-none tabular-nums">{value}</p>
-    </Card>
-  );
 }
 
 function CategoryRow({ category, total, onOpen }) {

@@ -13,6 +13,7 @@ export const SOURCE_SHEET = "Migrated_Policies";
 
 export const OVERVIEW_TAB_ID = "overview";
 export const INGESTION_TAB_ID = "ingestion";
+export const POLICIES_TAB_ID = "policies";
 export const ABOUT_TAB_ID = "about";
 export const DEFAULT_TAB_ID = OVERVIEW_TAB_ID;
 export const QUARANTINE_TAB_ID = "quarantine";

@@ -7,10 +7,12 @@ import {
   ABOUT_TAB_ID,
   INGESTION_TAB_ID,
   OVERVIEW_TAB_ID,
+  POLICIES_TAB_ID,
   QUARANTINE_TAB_ID,
   STORY_TABS,
   TABS,
 } from "@/lib/const/appConfig";
+import PoliciesTab from "@/components/policies/PoliciesTab";
 import IngestionTab from "@/components/ingestion/IngestionTab";
 import AboutTab from "@/components/about/AboutTab";
 import OverviewTab from "@/components/overview/OverviewTab";
@@ -111,6 +113,8 @@ export default function AppShell() {
                   <OverviewTab onNavigate={shell.handleTabChange} />
                 ) : tab.id === INGESTION_TAB_ID ? (
                   <IngestionTab onNavigate={shell.handleTabChange} />
+                ) : tab.id === POLICIES_TAB_ID ? (
+                  <PoliciesTab onNavigate={shell.handleTabChange} />
                 ) : tab.id === ABOUT_TAB_ID ? (
                   <AboutTab onNavigate={shell.handleTabChange} />
                 ) : (
