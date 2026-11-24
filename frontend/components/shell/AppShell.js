@@ -3,7 +3,9 @@
 import { Badge } from "@via-ds/components/badge";
 import { Tab, TabList, TabPanel, TabPanels, Tabs } from "@via-ds/components/tabs";
 import { Icon } from "@via-ds/icons";
-import { QUARANTINE_TAB_ID, TABS } from "@/lib/const/appConfig";
+import { ABOUT_TAB_ID, OVERVIEW_TAB_ID, QUARANTINE_TAB_ID, STORY_TABS, TABS } from "@/lib/const/appConfig";
+import AboutTab from "@/components/about/AboutTab";
+import OverviewTab from "@/components/overview/OverviewTab";
 import AppHeader from "@/components/shell/AppHeader";
 import TabPlaceholder from "@/components/shell/TabPlaceholder";
 import QuarantineLayoutSkeleton from "@/components/quarantine/QuarantineLayoutSkeleton";
@@ -22,16 +24,18 @@ function QuarantineCount() {
 function TabLabel({ tab, stepNumber }) {
   return (
     <span className="flex items-center gap-2">
-      <span
-        className="flex h-5 w-5 items-center justify-center rounded-full text-xs"
-        style={{
-          backgroundColor: "var(--via-color-background-secondary)",
-          border: "1px solid var(--via-color-border-secondary)",
-        }}
-        aria-hidden="true"
-      >
-        {stepNumber}
-      </span>
+      {stepNumber > 0 && (
+        <span
+          className="flex h-5 w-5 items-center justify-center rounded-full text-xs"
+          style={{
+            backgroundColor: "var(--via-color-background-secondary)",
+            border: "1px solid var(--via-color-border-secondary)",
+          }}
+          aria-hidden="true"
+        >
+          {stepNumber}
+        </span>
+      )}
       <Icon glyph={tab.icon} size="small" />
       {tab.label}
       {tab.id === QUARANTINE_TAB_ID && <QuarantineCount />}
@@ -75,22 +79,35 @@ export default function AppShell() {
         >
           <div className="mx-auto w-full max-w-[1440px] px-8">
             <TabList>
-              {TABS.map((tab, index) => (
-                <Tab key={tab.id}>
-                  <TabLabel tab={tab} stepNumber={index + 1} />
+              {TABS.map((tab) => (
+                <Tab key={tab.id} className={tab.id === ABOUT_TAB_ID ? "tab-pushed-right" : undefined}>
+                  <TabLabel tab={tab} stepNumber={STORY_TABS.indexOf(tab) + 1} />
                 </Tab>
               ))}
             </TabList>
           </div>
         </nav>
 
-        <main className="mx-auto w-full max-w-[1440px] flex-1 px-8 py-8">
+        {/* About is a full-width story with its own sections; the demo tabs sit in a centred container. */}
+        <main
+          className={
+            shell.activeTab === ABOUT_TAB_ID
+              ? "w-full flex-1"
+              : "mx-auto w-full max-w-[1440px] flex-1 px-8 py-8"
+          }
+        >
           <TabPanels>
             {TABS.map((tab) => (
               <TabPanel key={tab.id}>
-                <TabPlaceholder tab={tab}>
-                  {tab.id === QUARANTINE_TAB_ID && <QuarantineLayoutSkeleton />}
-                </TabPlaceholder>
+                {tab.id === OVERVIEW_TAB_ID ? (
+                  <OverviewTab onNavigate={shell.handleTabChange} />
+                ) : tab.id === ABOUT_TAB_ID ? (
+                  <AboutTab onNavigate={shell.handleTabChange} />
+                ) : (
+                  <TabPlaceholder tab={tab}>
+                    {tab.id === QUARANTINE_TAB_ID && <QuarantineLayoutSkeleton />}
+                  </TabPlaceholder>
+                )}
               </TabPanel>
             ))}
           </TabPanels>

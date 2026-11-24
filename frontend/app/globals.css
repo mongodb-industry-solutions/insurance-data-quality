@@ -24,6 +24,12 @@
   font-family: var(--via-font-family-body);
 }
 
+/* Pushes the About tab to the right end of the tab bar, with a divider from the demo tabs. */
+.tab-pushed-right {
+  margin-left: auto;
+  border-left: 1px solid var(--via-color-border-tertiary);
+}
+
 .display-serif {
   font-family: var(--font-pt-serif), "PT Serif", Georgia, serif;
   font-weight: 700;

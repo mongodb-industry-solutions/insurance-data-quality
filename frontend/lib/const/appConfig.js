@@ -8,7 +8,9 @@ export const CONTEXT_CHIPS = [
   { id: "system", icon: "Database", label: "Source system", value: "LEGACY_PAS" },
 ];
 
-export const DEFAULT_TAB_ID = "overview";
+export const OVERVIEW_TAB_ID = "overview";
+export const ABOUT_TAB_ID = "about";
+export const DEFAULT_TAB_ID = OVERVIEW_TAB_ID;
 export const QUARANTINE_TAB_ID = "quarantine";
 
 /**
@@ -83,4 +85,17 @@ export const TABS = [
       "Rules list: schema validation (live) and business rules (designed, not built)",
     ],
   },
+  {
+    // Reference page, not a step in the demo story: it is not numbered.
+    id: ABOUT_TAB_ID,
+    label: "About",
+    icon: "InfoWithCircle",
+    numbered: false,
+    title: "About this use case",
+    purpose: "The problem, how the migration works, the architecture and the solution.",
+    planned: [],
+  },
 ];
+
+/** The tabs that make up the demo story, numbered 1..N in order. Excludes reference tabs like About. */
+export const STORY_TABS = TABS.filter((tab) => tab.numbered !== false);

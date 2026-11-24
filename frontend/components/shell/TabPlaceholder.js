@@ -4,7 +4,7 @@ import { Badge } from "@via-ds/components/badge";
 import { Card } from "@via-ds/components/card";
 import { Body, Description, H2, Label } from "@via-ds/components/typography";
 import { Icon } from "@via-ds/icons";
-import { TABS } from "@/lib/const/appConfig";
+import { STORY_TABS } from "@/lib/const/appConfig";
 
 /**
  * Placeholder body for a tab that is not built yet. Shows what the tab is for and what it will
@@ -12,7 +12,7 @@ import { TABS } from "@/lib/const/appConfig";
  * `children` render below the hero (used by Quarantine to show its two-column layout).
  */
 export default function TabPlaceholder({ tab, children }) {
-  const stepNumber = TABS.findIndex((t) => t.id === tab.id) + 1;
+  const stepNumber = STORY_TABS.findIndex((t) => t.id === tab.id) + 1;
 
   return (
     <div className="flex flex-col gap-6">
@@ -25,7 +25,7 @@ export default function TabPlaceholder({ tab, children }) {
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <Label>
-            Step {stepNumber} of {TABS.length}
+            Step {stepNumber} of {STORY_TABS.length}
           </Label>
           <H2>{tab.title}</H2>
           <Body size="large">{tab.purpose}</Body>
