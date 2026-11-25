@@ -1,0 +1,48 @@
+{
+    "policyId": "ACQ-100014",
+    "legacyPolicyNo": "LEG-99337",
+    "schemaVersion": 1,
+    "insured": {
+      "insuredId": "INS-704117",
+      "gender": "F",
+      "dateOfBirth": {
+        "$date": "1976-07-29T00:00:00Z"
+      }
+    },
+    "policy": {
+      "productType": "Term 20",
+      "issueDate": {
+        "$date": "2017-11-16T00:00:00Z"
+      },
+      "issueAge": 41,
+      "faceAmount": {
+        "$numberDecimal": "750000.00"
+      },
+      "annualPremium": {
+        "$numberDecimal": "2084.25"
+      },
+      "status": "Active"
+    },
+    "underwriting": {
+      "class": "Legacy-Unclassified",
+      "examType": "Full Medical Exam",
+      "smokerStatus": {
+        "legacy": "U",
+        "migrated": "NS",
+        "cotinineResult": "Positive"
+      }
+    },
+    "death": null,
+    "migration": {
+      "batchDate": {
+        "$date": "2026-06-30T00:00:00Z"
+      },
+      "sourceSystem": "LEGACY_PAS",
+      "scriptVersion": "smoker_map_v1"
+    },
+    "dataQuality": {
+      "status": "not_validated",
+      "lastCheckedAt": null,
+      "issues": []
+    }
+  }

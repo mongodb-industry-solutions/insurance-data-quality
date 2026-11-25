@@ -1,2 +1,119 @@
 @import "tailwindcss";
 @import "@via-ds/components/index.css";
+
+/*
+ * Tailwind v4 (lightningcss) rewrites the Via tokens' light-dark() into a polyfill driven by the
+ * --lightningcss-light / --lightningcss-dark toggles. Via only sets those on ViaProvider's wrapper,
+ * but the --via-color-* tokens are resolved at :root, so outside Via components they compute to an
+ * invalid "light dark" pair and var(--via-color-...) is ignored. Setting the toggles on :root fixes it.
+ * Light only: keep in sync with ViaProvider colorScheme="light" in app/providers.js.
+ */
+:root {
+  color-scheme: light;
+  --lightningcss-light: initial;
+  --lightningcss-dark: ;
+}
+
+/*
+ * Header-only fonts (loaded with next/font in app/layout.js): PT Serif Bold for the title,
+ * Inter for the rest of the header. Overriding the Via font token on the header element also
+ * switches the Via components inside it (Reset button, API badge) without touching the rest of the app.
+ */
+.app-header {
+  --via-font-family-body: var(--font-inter), Inter, "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--via-font-family-body);
+}
+
+/* Reset demo button in the header: light red, since it deletes data. Uses Via's button variables. */
+.reset-button.reset-button {
+  --button-background-light: var(--via-color-background-accent-red);
+  --button-hover-background-light: color-mix(in srgb, var(--via-color-background-accent-red) 75%, var(--via-color-icon-accent-red));
+  --button-border-color-light: color-mix(in srgb, var(--via-color-icon-accent-red) 35%, transparent);
+  --button-hover-border-color-light: var(--via-color-icon-accent-red);
+  --button-text-color-light: var(--via-color-icon-accent-red);
+}
+
+/* Mid-bright green fill for a Via ProgressBar (Via's default is blue). Applied to the root and its children
+   because Via declares the variable on its own root class. */
+.progress-bright-green,
+.progress-bright-green * {
+  --progress-track-fill: var(--via-color-green-500);
+}
+
+/* Toasts in the middle of the screen, where they cannot be missed (Via's default is bottom left). */
+.toaster-center {
+  inset-block-start: 40vh;
+  inset-block-end: auto;
+  inset-inline-start: 50%;
+  inset-inline-end: auto;
+  transform: translateX(-50%);
+}
+
+/* Thin bar along the bottom of a result message that shrinks to show when it will close. */
+@keyframes notice-shrink {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}
+.notice-countdown {
+  width: 100%;
+  animation-name: notice-shrink;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .notice-countdown {
+    animation: none;
+  }
+}
+
+/* Three quick red pulses over 2 seconds, to draw the eye to a card that changed. */
+@keyframes issue-flash {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  10%,
+  45%,
+  80% {
+    background-color: var(--via-color-background-accent-red);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--via-color-icon-accent-red) 55%, transparent);
+  }
+  27%,
+  62% {
+    background-color: var(--via-color-background-primary);
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+.issue-flash {
+  animation: issue-flash 2s ease-in-out 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .issue-flash {
+    animation: none;
+  }
+}
+
+/* Policy detail drawer: about a third of the screen (Via's default is 432px). */
+.policy-drawer {
+  --drawer-width: clamp(480px, 34vw, 800px);
+}
+
+/* Taller main tab bar (Via's default tab is shorter). */
+.app-tab.app-tab {
+  min-block-size: 64px;
+}
+
+/* Pushes the About tab to the right end of the tab bar, with a divider from the demo tabs. */
+.tab-pushed-right {
+  margin-left: auto;
+  border-left: 1px solid var(--via-color-border-tertiary);
+}
+
+.display-serif {
+  font-family: var(--font-pt-serif), "PT Serif", Georgia, serif;
+  font-weight: 700;
+}
