@@ -1,4 +1,6 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8080";
+// Requests go through the Next.js proxy in app/api/[...path]/route.js,
+// which forwards to BACKEND_URL at runtime.
+const API_URL = "/api";
 
 async function request(path, options) {
   const res = await fetch(`${API_URL}${path}`, options);
