@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { recheckQuarantined, updateQuarantined } from "@/lib/api";
 import { useMigrationData } from "@/lib/MigrationDataContext";
+import { useProfile } from "@/lib/ProfileContext";
 import { ALL } from "@/lib/policyModel";
 import { display, normalize, parseIssues } from "@/lib/quarantineModel";
 
@@ -30,6 +31,7 @@ function toEntry(record) {
  */
 export function useQuarantine() {
   const { quarantine, isLoading, isConnected, refresh } = useMigrationData();
+  const { actor } = useProfile(); // recorded in the row's audit trail with every edit and re-check
   const [search, setSearch] = useState("");
   const [reviewStatus, setReviewStatus] = useState(ALL);
   const [selectedId, setSelectedId] = useState(null);
@@ -93,7 +95,7 @@ export function useQuarantine() {
       // Saving always re-runs the checks: a passing row moves to live, a failing one stays with its new issues.
       // The loader stays up for at least MIN_LOADER_MS so a fast check does not just flash on screen.
       const [outcome] = await Promise.all([
-        updateQuarantined(selected.id, changes).then(() => recheckQuarantined(selected.id)),
+        updateQuarantined(selected.id, changes, actor).then(() => recheckQuarantined(selected.id, actor)),
         new Promise((resolve) => setTimeout(resolve, MIN_LOADER_MS)),
       ]);
       await refresh();

@@ -16,17 +16,23 @@ async function request(path, options) {
 
 export const loadPolicies = () => request("/policies/load", { method: "POST" });
 export const clearPolicies = () => request("/policies", { method: "DELETE" });
-export const recheckQuarantined = (id) => request(`/policies/quarantine/${id}/recheck`, { method: "POST" });
+// `actor` ({name, role, email}) is the selected profile; the backend records it in the audit trail.
+export const recheckQuarantined = (id, actor) =>
+  request(`/policies/quarantine/${id}/recheck`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ actor }),
+  });
 export const getSchema = () => request("/schema");
 export const getSchemaPublishStatus = () => request("/schema/publish-status");
 export const getSchemaVersions = () => request("/schema/versions");
 // The backend records the new version, applies the rules and re-processes the data. scope: "all" | "quarantine"
 // (only needed when the database already has data).
-export const publishSchema = (jsonSchema, scope) =>
+export const publishSchema = (jsonSchema, scope, actor) =>
   request("/schema/publish", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ jsonSchema, scope }),
+    body: JSON.stringify({ jsonSchema, scope, actor }),
   });
 export const previewSchemaImpact = (jsonSchema) =>
   request("/schema/preview", {
@@ -35,11 +41,12 @@ export const previewSchemaImpact = (jsonSchema) =>
     body: JSON.stringify({ jsonSchema }),
   });
 export const recheckLivePolicies = () => request("/schema/recheck-live", { method: "POST" });
-export const getPolicies = () => request("/policies");
+export const getAuditTrail = () => request("/audit-trail");
+export const getPolicies =() => request("/policies");
 export const getQuarantined = () => request("/policies/quarantine");
-export const updateQuarantined = (id, rawRow) =>
+export const updateQuarantined = (id, rawRow, actor) =>
   request(`/policies/quarantine/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ rawRow }),
+    body: JSON.stringify({ rawRow, actor }),
   });

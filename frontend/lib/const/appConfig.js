@@ -15,6 +15,7 @@ export const OVERVIEW_TAB_ID = "overview";
 export const INGESTION_TAB_ID = "ingestion";
 export const POLICIES_TAB_ID = "policies";
 export const DATA_MODEL_TAB_ID = "data-model";
+export const AUDIT_TAB_ID = "audit-trail";
 export const ABOUT_TAB_ID = "about";
 export const DEFAULT_TAB_ID = OVERVIEW_TAB_ID;
 export const QUARANTINE_TAB_ID = "quarantine";
@@ -90,6 +91,14 @@ export const TABS = [
       "Flat Excel row next to the nested JSON document",
       "Rules list: schema validation (live) and business rules (designed, not built)",
     ],
+  },
+  {
+    id: AUDIT_TAB_ID,
+    label: "Audit Trail",
+    icon: "Clock",
+    title: "Who changed what, and when",
+    purpose: "Every edit and re-check made to a quarantined row, from quarantine until it went live.",
+    planned: [],
   },
   {
     // Reference page, not a step in the demo story: it is not numbered.

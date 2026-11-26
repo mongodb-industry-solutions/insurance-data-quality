@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getSchema, getSchemaPublishStatus, publishSchema } from "@/lib/api";
 import { useMigrationData } from "@/lib/MigrationDataContext";
+import { useProfile } from "@/lib/ProfileContext";
 import { applyFieldEdit, buildSections, diffSchemas, formToNode } from "@/lib/schemaModel";
 
 export const NOTICE_MS = 2500;
@@ -29,6 +30,7 @@ const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
  */
 export function useSchemaRules() {
   const { refresh } = useMigrationData();
+  const { actor } = useProfile();
   const [publishStatus, setPublishStatus] = useState(null); // { currentVersion, nextVersion, liveCount, quarantineCount, hasData }
   const [published, setPublished] = useState(null);
   const [draft, setDraft] = useState(null);
@@ -123,7 +125,7 @@ export function useSchemaRules() {
 
     let result;
     try {
-      result = await publishSchema(draft, publishStatus?.hasData ? scope : null);
+      result = await publishSchema(draft, publishStatus?.hasData ? scope : null, actor);
     } catch (e) {
       setApplyError(`The new schema version could not be published: ${e.message}`);
       setApplyStage(null);

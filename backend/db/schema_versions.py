@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from db.mdb import MongoDBConnector
 
 SCHEMAS_COLLECTION_DEFAULT = "schemas"
-BASELINE_AUTHOR = "system"
+BASELINE_AUTHOR = {"name": "System", "role": None, "email": None}
 
 
 def schemas_collection_name() -> str:
@@ -58,7 +58,7 @@ def current_version(connector) -> int:
     return latest["version"] if latest else 1
 
 
-def record_version(connector, json_schema: dict, changes: list, author: str, scope) -> int:
+def record_version(connector, json_schema: dict, changes: list, author: dict, scope) -> int:
     """Insert the next version and return its number."""
     version = current_version(connector) + 1
     connector.get_collection(schemas_collection_name()).insert_one(

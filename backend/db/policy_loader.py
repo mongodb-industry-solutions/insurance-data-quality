@@ -11,6 +11,7 @@ from pymongo import ReplaceOne, UpdateOne
 from pymongo.errors import BulkWriteError, WriteError
 
 from db.mdb import MongoDBConnector
+from db.audit_trail import UNKNOWN_ACTOR, audit_collection_name, log_events
 from db.schema_versions import current_version, schemas_collection_name
 
 load_dotenv()
@@ -259,15 +260,16 @@ def load_policies_from_excel(excel_path=DEFAULT_EXCEL_PATH, schema_version: int 
     }
 
 
-def clear_policies(include_schemas: bool = False) -> dict:
+def clear_policies(full_reset: bool = False) -> dict:
     """Delete every document in the policies and quarantine collections.
 
     Uses delete_many rather than drop, so the collections' schema validation and indexes are kept.
-    With include_schemas the schema version history is cleared too (a full demo reset); the next version
-    check records the rules in place at that moment as version 1 again.
+    With full_reset the schema version history and the audit trail are cleared too (a full demo reset); the
+    next version check records the rules in place at that moment as version 1 again.
 
     Returns:
-        dict: the number of documents deleted from each collection (schemasDeleted only with include_schemas).
+        dict: the number of documents deleted from each collection (schemasDeleted and auditDeleted only
+        with full_reset).
     """
     quarantine_name = os.getenv("QUARANTINECOLLECTION")
     if not quarantine_name:
@@ -278,8 +280,9 @@ def clear_policies(include_schemas: bool = False) -> dict:
         deleted = connector.delete_many(os.getenv("POLICIESCOLLECTION"), {})
         quarantine_deleted = connector.delete_many(quarantine_name, {})
         result = {"deleted": deleted, "quarantineDeleted": quarantine_deleted}
-        if include_schemas:
+        if full_reset:
             result["schemasDeleted"] = connector.delete_many(schemas_collection_name(), {})
+            result["auditDeleted"] = connector.delete_many(audit_collection_name(), {})
     finally:
         connector.client.close()
     return result
@@ -337,10 +340,11 @@ def _coerce_like(existing, new):
     return new
 
 
-def update_quarantined_row(doc_id: str, raw_row: dict) -> dict:
+def update_quarantined_row(doc_id: str, raw_row: dict, actor: dict | None = None) -> dict:
     """Update the raw spreadsheet fields of a quarantined row.
 
-    Values are coerced back to the type of the stored value (dates, numbers).
+    Values are coerced back to the type of the stored value (dates, numbers). The fields that actually
+    changed are recorded in the row's audit trail, with the actor who made them.
 
     Returns:
         dict: the updated quarantine document.
@@ -352,15 +356,19 @@ def update_quarantined_row(doc_id: str, raw_row: dict) -> dict:
         if existing is None:
             raise LookupError(f"quarantined row {doc_id} not found")
         current = existing.get("rawRow", {})
-        changes = {f"rawRow.{k}": _coerce_like(current.get(k), v) for k, v in raw_row.items()}
+        coerced = {k: _coerce_like(current.get(k), v) for k, v in raw_row.items()}
+        changes = {f"rawRow.{k}": v for k, v in coerced.items()}
         collection.update_one({"_id": existing["_id"]}, {"$set": changes})
+        edited = [{"field": k, "before": current.get(k), "after": v} for k, v in coerced.items() if current.get(k) != v]
+        if edited:
+            log_events(connector, existing, [{"type": "edited", "actor": actor or UNKNOWN_ACTOR, "changes": edited}])
         updated = collection.find_one({"_id": existing["_id"]})
     finally:
         connector.client.close()
     return _to_json(updated)
 
 
-def recheck_quarantined_row(doc_id: str) -> dict:
+def recheck_quarantined_row(doc_id: str, actor: dict | None = None) -> dict:
     """Run the checks again on a quarantined row and, if it now passes, release it to the live collection.
 
     The row's raw fields are mapped to a policy document and written to the policies collection, so the
@@ -377,13 +385,16 @@ def recheck_quarantined_row(doc_id: str) -> dict:
         existing = quarantine.find_one({"_id": ObjectId(doc_id)})
         if existing is None:
             raise LookupError(f"quarantined row {doc_id} not found")
-        return _recheck_row(connector, quarantine, existing, current_version(connector))
+        return _recheck_row(connector, quarantine, existing, current_version(connector), actor)
     finally:
         connector.client.close()
 
 
-def _recheck_row(connector, quarantine, existing: dict, schema_version: int) -> dict:
-    """Try to release one quarantine entry to the live collection, stamped with schema_version."""
+def _recheck_row(connector, quarantine, existing: dict, schema_version: int, actor: dict | None = None) -> dict:
+    """Try to release one quarantine entry to the live collection, stamped with schema_version.
+
+    The outcome (released, or still blocked and why) is appended to the row's audit trail.
+    """
     failure = None
     try:
         document = _row_to_document(existing.get("rawRow", {}), schema_version)
@@ -401,9 +412,30 @@ def _recheck_row(connector, quarantine, existing: dict, schema_version: int) -> 
             }
 
     if failure is None:
+        # Logged before the entry is deleted, so the trail can still read the row's original identity.
+        log_events(
+            connector,
+            existing,
+            [{"type": "recheck", "actor": actor or UNKNOWN_ACTOR, "outcome": "released", "schemaVersion": schema_version}],
+            status="released",
+            policy_id=document["_id"],
+        )
         quarantine.delete_one({"_id": existing["_id"]})
         return {"status": "released", "policyId": document["_id"]}
 
+    log_events(
+        connector,
+        existing,
+        [
+            {
+                "type": "recheck",
+                "actor": actor or UNKNOWN_ACTOR,
+                "outcome": "still_blocked",
+                "reason": failure["reason"],
+                "schemaVersion": schema_version,
+            }
+        ],
+    )
     quarantine.update_one(
         {"_id": existing["_id"]},
         {"$set": {"failure": failure, "recheckedAt": datetime.now(timezone.utc)}},
@@ -411,7 +443,7 @@ def _recheck_row(connector, quarantine, existing: dict, schema_version: int) -> 
     return {"status": "still_blocked", "failure": _to_json(failure)}
 
 
-def recheck_all_quarantined(schema_version: int) -> dict:
+def recheck_all_quarantined(schema_version: int, actor: dict | None = None) -> dict:
     """Re-validate every quarantined row against the current rules.
 
     Rows that now pass move to the live collection stamped with schema_version; the rest stay in quarantine
@@ -425,7 +457,7 @@ def recheck_all_quarantined(schema_version: int) -> dict:
         quarantine = connector.get_collection(os.getenv("QUARANTINECOLLECTION"))
         released = blocked = 0
         for existing in list(quarantine.find({})):
-            if _recheck_row(connector, quarantine, existing, schema_version)["status"] == "released":
+            if _recheck_row(connector, quarantine, existing, schema_version, actor)["status"] == "released":
                 released += 1
             else:
                 blocked += 1

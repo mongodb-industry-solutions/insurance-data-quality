@@ -43,7 +43,7 @@ def get_publish_status() -> dict:
     }
 
 
-def publish_schema(json_schema: dict, scope: str | None, author: str) -> dict:
+def publish_schema(json_schema: dict, scope: str | None, author: dict) -> dict:
     """Publish a new schema version.
 
     - No changes against the current rules: ValueError, nothing happens.
@@ -86,5 +86,5 @@ def publish_schema(json_schema: dict, scope: str | None, author: str) -> dict:
             clear_policies()
         result["ingestion"] = load_policies_from_excel(schema_version=version)
     else:
-        result["quarantineRecheck"] = recheck_all_quarantined(version)
+        result["quarantineRecheck"] = recheck_all_quarantined(version, author)
     return result
