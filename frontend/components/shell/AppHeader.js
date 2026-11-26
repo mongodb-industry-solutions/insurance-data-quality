@@ -4,6 +4,7 @@ import { Badge } from "@via-ds/components/badge";
 import { Logo } from "@via-ds/components/logo";
 import { Icon } from "@via-ds/icons";
 import { APP_NAME, APP_TAGLINE, CONTEXT_CHIPS } from "@/lib/const/appConfig";
+import ProfileSwitcher from "@/components/shell/ProfileSwitcher";
 import ResetDialog from "@/components/shell/ResetDialog";
 
 // Primitive green on purpose: the semantic brand icon token is too dark on the inverse background.
@@ -80,6 +81,7 @@ export default function AppHeader({
               liveCount={liveCount}
               quarantineCount={quarantineCount}
             />
+            <ProfileSwitcher />
           </div>
         </div>
 
