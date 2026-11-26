@@ -31,8 +31,9 @@ export default function ResetDialog({
         <Content>
           <Body>
             This deletes all {liveCount} live policies and all {quarantineCount} quarantined rows,
-            including any edits made to them. The collections, their schema validation and indexes
-            are kept, so you can load the spreadsheet again.
+            including any edits made to them, and clears the schema version history. The collections,
+            their schema validation and indexes are kept, so you can load the spreadsheet again. The
+            rules in place now become version 1.
           </Body>
         </Content>
         <Footer className="flex justify-end gap-2">

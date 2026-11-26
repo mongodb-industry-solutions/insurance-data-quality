@@ -11,6 +11,7 @@ from pymongo import ReplaceOne, UpdateOne
 from pymongo.errors import BulkWriteError, WriteError
 
 from db.mdb import MongoDBConnector
+from db.schema_versions import current_version, schemas_collection_name
 
 load_dotenv()
 
@@ -20,6 +21,7 @@ DEFAULT_EXCEL_PATH = (
 SHEET_NAME = "Migrated_Policies"
 
 # Constants that are not in the spreadsheet; taken from data/sample/policydataModel.json
+# SCHEMA_VERSION is only the fallback: documents are stamped with the version recorded in the schemas collection.
 SCHEMA_VERSION = 1
 SOURCE_SYSTEM = "LEGACY_PAS"
 SCRIPT_VERSION = "smoker_map_v1"
@@ -53,8 +55,8 @@ def _decimal(value):
         raise ValueError(f"not a valid number: {value!r}")
 
 
-def _row_to_document(row: dict) -> dict:
-    """Map one spreadsheet row to the policydataModel.json document shape."""
+def _row_to_document(row: dict, schema_version: int = SCHEMA_VERSION) -> dict:
+    """Map one spreadsheet row to the policydataModel.json document shape, stamped with the schema version."""
     death = None
     if row["Death_Date"] is not None:
         death = {
@@ -68,7 +70,7 @@ def _row_to_document(row: dict) -> dict:
         "_id": row["Policy_ID"],
         "policyId": row["Policy_ID"],
         "legacyPolicyNo": row["Legacy_Policy_No"],
-        "schemaVersion": SCHEMA_VERSION,
+        "schemaVersion": schema_version,
         "insured": {
             "insuredId": row["Insured_ID"],
             "gender": row["Gender"],
@@ -156,8 +158,8 @@ def _quarantine_entry(source_file, row_number, raw_row, reason, details=None) ->
     }
 
 
-def read_policies_from_excel(excel_path=DEFAULT_EXCEL_PATH):
-    """Read the Migrated_Policies sheet.
+def read_policies_from_excel(excel_path=DEFAULT_EXCEL_PATH, schema_version: int = SCHEMA_VERSION):
+    """Read the Migrated_Policies sheet; documents are stamped with schema_version.
 
     Returns:
         tuple: (policies, quarantined). policies is a list of (row_number, raw_row, document);
@@ -173,15 +175,17 @@ def read_policies_from_excel(excel_path=DEFAULT_EXCEL_PATH):
             continue
         raw_row = dict(zip(headers, values))
         try:
-            policies.append((row_number, raw_row, _row_to_document(raw_row)))
+            policies.append((row_number, raw_row, _row_to_document(raw_row, schema_version)))
         except Exception as e:
             quarantined.append(_quarantine_entry(source_file, row_number, raw_row, f"mapping error: {e!r}"))
     workbook.close()
     return policies, quarantined
 
 
-def load_policies_from_excel(excel_path=DEFAULT_EXCEL_PATH) -> dict:
+def load_policies_from_excel(excel_path=DEFAULT_EXCEL_PATH, schema_version: int | None = None) -> dict:
     """Load the policies in the Excel file into MongoDB.
+
+    Every document is stamped with schema_version (default: the latest version in the schemas collection).
 
     Documents are upserted by _id (the policyId), so calling this repeatedly does not create duplicates.
     Rows that cannot be mapped, or that MongoDB rejects (e.g. schema validation), are sent as-is
@@ -195,8 +199,15 @@ def load_policies_from_excel(excel_path=DEFAULT_EXCEL_PATH) -> dict:
     if not quarantine_name:
         raise ValueError("QUARANTINECOLLECTION is not set.")
 
+    if schema_version is None:
+        version_connector = MongoDBConnector(database_name=os.getenv("DATABASE"))
+        try:
+            schema_version = current_version(version_connector)
+        finally:
+            version_connector.client.close()
+
     source_file = Path(excel_path).name
-    policies, quarantined = read_policies_from_excel(excel_path)
+    policies, quarantined = read_policies_from_excel(excel_path, schema_version)
     read_count = len(policies) + len(quarantined)
 
     inserted = updated = 0
@@ -248,13 +259,15 @@ def load_policies_from_excel(excel_path=DEFAULT_EXCEL_PATH) -> dict:
     }
 
 
-def clear_policies() -> dict:
+def clear_policies(include_schemas: bool = False) -> dict:
     """Delete every document in the policies and quarantine collections.
 
     Uses delete_many rather than drop, so the collections' schema validation and indexes are kept.
+    With include_schemas the schema version history is cleared too (a full demo reset); the next version
+    check records the rules in place at that moment as version 1 again.
 
     Returns:
-        dict: the number of documents deleted from each collection.
+        dict: the number of documents deleted from each collection (schemasDeleted only with include_schemas).
     """
     quarantine_name = os.getenv("QUARANTINECOLLECTION")
     if not quarantine_name:
@@ -264,9 +277,12 @@ def clear_policies() -> dict:
     try:
         deleted = connector.delete_many(os.getenv("POLICIESCOLLECTION"), {})
         quarantine_deleted = connector.delete_many(quarantine_name, {})
+        result = {"deleted": deleted, "quarantineDeleted": quarantine_deleted}
+        if include_schemas:
+            result["schemasDeleted"] = connector.delete_many(schemas_collection_name(), {})
     finally:
         connector.client.close()
-    return {"deleted": deleted, "quarantineDeleted": quarantine_deleted}
+    return result
 
 
 def _to_json(value):
@@ -361,32 +377,59 @@ def recheck_quarantined_row(doc_id: str) -> dict:
         existing = quarantine.find_one({"_id": ObjectId(doc_id)})
         if existing is None:
             raise LookupError(f"quarantined row {doc_id} not found")
+        return _recheck_row(connector, quarantine, existing, current_version(connector))
+    finally:
+        connector.client.close()
 
-        failure = None
+
+def _recheck_row(connector, quarantine, existing: dict, schema_version: int) -> dict:
+    """Try to release one quarantine entry to the live collection, stamped with schema_version."""
+    failure = None
+    try:
+        document = _row_to_document(existing.get("rawRow", {}), schema_version)
+    except Exception as e:
+        failure = {"reason": f"mapping error: {e!r}", "details": None}
+    else:
         try:
-            document = _row_to_document(existing.get("rawRow", {}))
-        except Exception as e:
-            failure = {"reason": f"mapping error: {e!r}", "details": None}
-        else:
-            try:
-                connector.get_collection(os.getenv("POLICIESCOLLECTION")).replace_one(
-                    {"_id": document["_id"]}, document, upsert=True
-                )
-            except WriteError as e:
-                failure = {
-                    "reason": (e.details or {}).get("errmsg", str(e)),
-                    "details": ((e.details or {}).get("errInfo") or {}).get("details"),
-                }
+            connector.get_collection(os.getenv("POLICIESCOLLECTION")).replace_one(
+                {"_id": document["_id"]}, document, upsert=True
+            )
+        except WriteError as e:
+            failure = {
+                "reason": (e.details or {}).get("errmsg", str(e)),
+                "details": ((e.details or {}).get("errInfo") or {}).get("details"),
+            }
 
-        if failure is None:
-            quarantine.delete_one({"_id": existing["_id"]})
-            return {"status": "released", "policyId": document["_id"]}
+    if failure is None:
+        quarantine.delete_one({"_id": existing["_id"]})
+        return {"status": "released", "policyId": document["_id"]}
 
-        quarantine.update_one(
-            {"_id": existing["_id"]},
-            {"$set": {"failure": failure, "recheckedAt": datetime.now(timezone.utc)}},
-        )
-        return {"status": "still_blocked", "failure": _to_json(failure)}
+    quarantine.update_one(
+        {"_id": existing["_id"]},
+        {"$set": {"failure": failure, "recheckedAt": datetime.now(timezone.utc)}},
+    )
+    return {"status": "still_blocked", "failure": _to_json(failure)}
+
+
+def recheck_all_quarantined(schema_version: int) -> dict:
+    """Re-validate every quarantined row against the current rules.
+
+    Rows that now pass move to the live collection stamped with schema_version; the rest stay in quarantine
+    with their updated failure reason. Live policies are not touched.
+
+    Returns:
+        dict: {"checked", "released", "stillBlocked"}.
+    """
+    connector = MongoDBConnector(database_name=os.getenv("DATABASE"))
+    try:
+        quarantine = connector.get_collection(os.getenv("QUARANTINECOLLECTION"))
+        released = blocked = 0
+        for existing in list(quarantine.find({})):
+            if _recheck_row(connector, quarantine, existing, schema_version)["status"] == "released":
+                released += 1
+            else:
+                blocked += 1
+        return {"checked": released + blocked, "released": released, "stillBlocked": blocked}
     finally:
         connector.client.close()
 

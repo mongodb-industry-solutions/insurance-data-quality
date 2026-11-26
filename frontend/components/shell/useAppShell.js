@@ -34,7 +34,7 @@ export function useAppShell() {
     try {
       const result = await reset();
       toast.success(
-        `Demo reset: ${result.deleted} policies and ${result.quarantineDeleted} quarantined rows deleted.`
+        `Demo reset: ${result.deleted} policies, ${result.quarantineDeleted} quarantined rows and ${result.schemasDeleted ?? 0} schema versions deleted.`
       );
       setIsResetOpen(false);
     } catch (e) {

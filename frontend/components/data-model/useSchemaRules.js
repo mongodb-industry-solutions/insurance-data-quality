@@ -1,17 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { getSchema, putSchema } from "@/lib/api";
+import { getSchema, getSchemaPublishStatus, publishSchema } from "@/lib/api";
 import { useMigrationData } from "@/lib/MigrationDataContext";
 import { applyFieldEdit, buildSections, diffSchemas, formToNode } from "@/lib/schemaModel";
 
 export const NOTICE_MS = 2500;
 
-/** The three steps run after the user saves a schema change. */
+/** Shown while the backend publishes the new schema version (one request; the backend does all the steps). */
 export const APPLY_STAGES = {
-  resetting: { step: 1, message: "Step 1 of 3: Resetting the data", hint: "Deleting the live policies and the quarantined rows." },
-  saving: { step: 2, message: "Step 2 of 3: Saving the new schema", hint: "Writing the new rules to the live collection." },
-  ingesting: { step: 3, message: "Step 3 of 3: Re-ingesting the spreadsheet", hint: "Loading every row again, checked against the new rules." },
+  preparing: { step: 0, message: "Preparing changes", hint: null },
+  publishing: {
+    step: 1,
+    message: "Publishing the new schema version",
+    hint: "Recording the version, applying the rules and checking the data against them.",
+  },
 };
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
@@ -20,12 +23,13 @@ const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
  * State for the Data Model tab, built around an editing session:
  * 1. Rules are read only until `handleStartEditing`.
  * 2. Edits go to a local draft; nothing reaches MongoDB.
- * 3. `handleOpenReview` shows the changes. Confirming runs `handleApply`: reset the demo data, save the
- *    new schema, then ingest the spreadsheet again. (Schema versioning is not built; a change always
- *    means a reset and a fresh ingestion.)
+ * 3. `handleOpenReview` asks the backend for the version status and shows the changes. Confirming runs
+ *    `handleApply(scope)`, a single backend call that records the new schema version and re-processes the
+ *    data (everything, or only the quarantine, when data already exists). No logic lives here.
  */
 export function useSchemaRules() {
-  const { reset, load } = useMigrationData();
+  const { refresh } = useMigrationData();
+  const [publishStatus, setPublishStatus] = useState(null); // { currentVersion, nextVersion, liveCount, quarantineCount, hasData }
   const [published, setPublished] = useState(null);
   const [draft, setDraft] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -94,59 +98,56 @@ export function useSchemaRules() {
     setTarget(null);
   };
 
-  // ----- Save: reset, new schema, re-ingest -----
-  const handleOpenReview = () => {
+  // ----- Save: the backend publishes a new schema version -----
+  const handleOpenReview = async () => {
     if (changes.length === 0) return;
     setTarget(null);
-    setIsReviewOpen(true);
+    setApplyError(null);
+    setApplyStage("preparing"); // the status request can take a few seconds; show the loader meanwhile
+    try {
+      setPublishStatus(await getSchemaPublishStatus());
+      setIsReviewOpen(true);
+    } catch (e) {
+      setApplyError(`Could not read the schema version status: ${e.message}`);
+    } finally {
+      setApplyStage(null);
+    }
   };
   const handleBackToEditing = () => setIsReviewOpen(false);
 
-  const handleApply = async () => {
+  /** scope: "all" | "quarantine"; ignored by the backend when the database is empty. */
+  const handleApply = async (scope) => {
     setIsReviewOpen(false);
     setApplyError(null);
+    setApplyStage("publishing");
 
-    setApplyStage("resetting");
+    let result;
     try {
-      await reset();
+      result = await publishSchema(draft, publishStatus?.hasData ? scope : null);
     } catch (e) {
-      setApplyError(`Step 1 failed, nothing was changed: ${e.message}`);
+      setApplyError(`The new schema version could not be published: ${e.message}`);
       setApplyStage(null);
+      await refresh(); // keep the draft so the user can retry; only the data counts are re-read
       return;
     }
 
-    setApplyStage("saving");
-    try {
-      const saved = await putSchema(draft);
-      setPublished(saved);
-      setDraft(saved.jsonSchema);
-    } catch (e) {
-      setApplyError(
-        `The data was reset, but the new schema could not be saved: ${e.message}. The old rules are still in place. Run the ingestion again from the Ingestion tab, or retry your changes.`
-      );
-      setApplyStage(null);
-      return;
-    }
-
-    setApplyStage("ingesting");
-    let text;
-    try {
-      const result = await load();
-      const loaded = result.read - result.quarantined;
-      text =
-        result.quarantined === 0
-          ? `All ${plural(result.read, "policy", "policies")} are live under the new rules.`
-          : `${plural(loaded, "policy is", "policies are")} live, and ${plural(result.quarantined, "row was", "rows were")} quarantined under the new rules.`;
-    } catch (e) {
-      setApplyError(`The new schema is saved, but the ingestion failed: ${e.message}. Run it again from the Ingestion tab.`);
-      setApplyStage(null);
-      setIsEditing(false);
-      return;
-    }
-
+    await refresh();
+    await loadRules();
     setApplyStage(null);
     setIsEditing(false);
-    setNotice({ tone: "success", title: "Schema saved and data re-ingested", text });
+
+    let text;
+    if (result.quarantineRecheck) {
+      const { released, stillBlocked } = result.quarantineRecheck;
+      text = `Schema version ${result.version} is active. ${plural(released, "quarantined row passed and is", "quarantined rows passed and are")} now live; ${stillBlocked} still blocked. Existing live policies were not changed.`;
+    } else {
+      const { read, quarantined } = result.ingestion;
+      text =
+        quarantined === 0
+          ? `Schema version ${result.version} is active. All ${plural(read, "policy", "policies")} are live.`
+          : `Schema version ${result.version} is active. ${plural(read - quarantined, "policy is", "policies are")} live and ${plural(quarantined, "row was", "rows were")} quarantined.`;
+    }
+    setNotice({ tone: "success", title: `Schema version ${result.version} saved`, text });
     setTimeout(() => setNotice(null), NOTICE_MS);
   };
 
@@ -164,6 +165,7 @@ export function useSchemaRules() {
     target,
     currentField,
     isReviewOpen,
+    publishStatus,
     applyStage,
     applyError,
     notice,

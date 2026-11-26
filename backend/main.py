@@ -16,7 +16,9 @@ from db.policy_loader import (
     recheck_quarantined_row,
     update_quarantined_row,
 )
-from db.schema_rules import get_schema_rules, preview_schema_impact, recheck_live_policies, update_schema_rules
+from db.schema_publish import get_publish_status, publish_schema
+from db.schema_rules import get_schema_rules, preview_schema_impact, recheck_live_policies
+from db.schema_versions import list_schema_versions
 
 load_dotenv()
 
@@ -93,17 +95,39 @@ def get_schema():
 class SchemaUpdate(BaseModel):
     jsonSchema: dict
 
-@app.put("/schema")
-def put_schema(body: SchemaUpdate):
-    # Replaces the validator of the live policies collection (collMod). Existing documents are not re-validated.
+@app.get("/schema/publish-status")
+def schema_publish_status():
+    # Current/next schema version and whether the database already holds data (decides if the user must pick a scope).
     try:
-        return update_schema_rules(body.jsonSchema)
+        return get_publish_status()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to read the schema publish status: {e}")
+
+class SchemaPublish(BaseModel):
+    jsonSchema: dict
+    scope: str | None = None  # "all" | "quarantine"; required only when the database already has data
+    author: str | None = None
+
+@app.post("/schema/publish")
+def publish_schema_version(body: SchemaPublish):
+    # Records a new version in the "schemas" collection, applies the rules and re-processes the data per scope.
+    # There is intentionally no endpoint that changes the rules without creating a version.
+    try:
+        return publish_schema(body.jsonSchema, body.scope, body.author or "unknown")
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except LookupError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to update the schema rules: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to publish the schema version: {e}")
+
+@app.get("/schema/versions")
+def schema_versions():
+    # Version history, newest first (without the full schema, which can be large).
+    try:
+        return list_schema_versions()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to list the schema versions: {e}")
 
 @app.post("/schema/preview")
 def preview_schema(body: SchemaUpdate):
@@ -126,7 +150,8 @@ def recheck_live():
 @app.delete("/policies")
 def delete_all_policies():
     try:
-        return clear_policies()
+        # Full demo reset: live policies, quarantine and the schema version history.
+        return clear_policies(include_schemas=True)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to clear policies: {e}")
 

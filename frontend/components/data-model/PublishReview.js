@@ -1,7 +1,7 @@
 "use client";
 
+import { useState } from "react";
 import { Badge } from "@via-ds/components/badge";
-import { Banner } from "@via-ds/components/banner";
 import { Button } from "@via-ds/components/button";
 import { Body, Description, H4, Label } from "@via-ds/components/typography";
 import BlockingOverlay from "@/components/shared/BlockingOverlay";
@@ -26,32 +26,37 @@ function ChangeRow({ change }) {
   );
 }
 
-function Step({ number, title, text }) {
+function ScopeOption({ id, selected, onSelect, title, text }) {
+  const isSelected = selected === id;
   return (
-    <div className="flex gap-4">
-      <span
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
-        style={{
-          backgroundColor: "var(--via-color-background-accent-green)",
-          border: "1px solid var(--via-color-icon-accent-green)",
-        }}
-      >
-        {number}
-      </span>
+    <label
+      className="flex cursor-pointer gap-3 rounded-xl px-4 py-3"
+      style={{
+        border: `1px solid ${isSelected ? "var(--via-color-icon-accent-green)" : "var(--via-color-border-tertiary)"}`,
+        backgroundColor: isSelected ? "var(--via-color-background-accent-green)" : undefined,
+      }}
+    >
+      <input type="radio" name="schema-scope" className="mt-1" checked={isSelected} onChange={() => onSelect(id)} />
       <div className="flex min-w-0 flex-col gap-0.5">
         <strong>{title}</strong>
         <Description>{text}</Description>
       </div>
-    </div>
+    </label>
   );
 }
 
 /**
- * Shown when the user saves their schema changes. Lists what changes (before and after), then explains
- * the three steps that follow: the demo data is reset, the new schema is saved, and the spreadsheet is
- * ingested again. States that schema versioning is possible but not built.
+ * Shown when the user saves their schema changes. Lists what changes (before and after) and says that saving
+ * records a new version in the "schemas" collection. If the database already has data, the user must choose
+ * whether the new rules apply to the whole database (reset and re-ingest) or only to the quarantine.
+ * The backend does the work; this only collects the confirmation and the choice.
  */
-export default function PublishReview({ collection, changes, liveCount, quarantineCount, onApply, onBack }) {
+export default function PublishReview({ collection, changes, status, onApply, onBack }) {
+  const [scope, setScope] = useState(null);
+  const hasData = Boolean(status?.hasData);
+  const canConfirm = !hasData || scope !== null;
+  const version = status?.nextVersion;
+
   return (
     <BlockingOverlay
       label="Save the schema changes"
@@ -60,10 +65,11 @@ export default function PublishReview({ collection, changes, liveCount, quaranti
     >
       <div className="flex flex-col gap-1">
         <Label>Save changes</Label>
-        <p className="display-serif text-2xl leading-snug">Saving resets and re-ingests the data</p>
+        <p className="display-serif text-2xl leading-snug">Saving creates schema version {version}</p>
         <Description>
           {plural(changes.length, "rule changes", "rules change")} on <span className="font-mono">{collection}</span>.
-          Nothing happens until you confirm.
+          This action creates version {version} of the schema, recorded as a new document in the{" "}
+          <span className="font-mono">schemas</span> collection. Nothing happens until you confirm.
         </Description>
       </div>
 
@@ -86,30 +92,42 @@ export default function PublishReview({ collection, changes, liveCount, quaranti
         </div>
       </div>
 
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3">
         <H4>What happens when you confirm</H4>
-        <Step
-          number={1}
-          title="The demo data is reset"
-          text={`All ${plural(liveCount, "live policy", "live policies")} and ${plural(quarantineCount, "quarantined row", "quarantined rows")} are deleted, including any fixes made to quarantined rows. The collections and their indexes are kept.`}
-        />
-        <Step number={2} title="The new schema is saved" text="The rules above are written to the live collection in MongoDB." />
-        <Step
-          number={3}
-          title="The spreadsheet is ingested again, automatically"
-          text="Every row is loaded again and checked against the new rules. Rows that fail go to Quarantine, as in the first load."
-        />
+        {hasData ? (
+          <>
+            <Description>
+              The database already holds {plural(status.liveCount, "live policy", "live policies")} and{" "}
+              {plural(status.quarantineCount, "quarantined row", "quarantined rows")}. Choose where the new rules
+              apply:
+            </Description>
+            <ScopeOption
+              id="all"
+              selected={scope}
+              onSelect={setScope}
+              title="The whole database"
+              text="Deletes all live policies and quarantined rows (including fixes made to quarantined rows), then ingests the spreadsheet again under the new rules. Every document is stamped with the new version."
+            />
+            <ScopeOption
+              id="quarantine"
+              selected={scope}
+              onSelect={setScope}
+              title="Only the quarantine"
+              text="Live policies are left as they are, even if they would not pass the new rules. Quarantined rows are checked again; those that now pass move to live with the new version."
+            />
+          </>
+        ) : (
+          <Description>
+            The database is empty, so the spreadsheet is ingested under the new rules and every document is stamped
+            with version {version}.
+          </Description>
+        )}
       </div>
-
-      <Banner variant="info">
-        Schema versioning is possible but
-        not developed yet. For now, a schema change always means a reset and a fresh ingestion.
-      </Banner>
 
       <div className="flex justify-end gap-2">
         <Button onPress={onBack}>Back to editing</Button>
-        <Button variant="primary" onPress={onApply}>
-          Reset, save and re-ingest
+        <Button variant="primary" isDisabled={!canConfirm} onPress={() => onApply(scope)}>
+          {`Create version ${version}`}
         </Button>
       </div>
     </BlockingOverlay>

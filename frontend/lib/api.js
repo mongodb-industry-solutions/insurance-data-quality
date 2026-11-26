@@ -18,11 +18,15 @@ export const loadPolicies = () => request("/policies/load", { method: "POST" });
 export const clearPolicies = () => request("/policies", { method: "DELETE" });
 export const recheckQuarantined = (id) => request(`/policies/quarantine/${id}/recheck`, { method: "POST" });
 export const getSchema = () => request("/schema");
-export const putSchema = (jsonSchema) =>
-  request("/schema", {
-    method: "PUT",
+export const getSchemaPublishStatus = () => request("/schema/publish-status");
+export const getSchemaVersions = () => request("/schema/versions");
+// The backend records the new version, applies the rules and re-processes the data. scope: "all" | "quarantine"
+// (only needed when the database already has data).
+export const publishSchema = (jsonSchema, scope) =>
+  request("/schema/publish", {
+    method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ jsonSchema }),
+    body: JSON.stringify({ jsonSchema, scope }),
   });
 export const previewSchemaImpact = (jsonSchema) =>
   request("/schema/preview", {
