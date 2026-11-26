@@ -4,8 +4,10 @@ import { Badge } from "@via-ds/components/badge";
 import { Tab, TabList, TabPanel, TabPanels, Tabs } from "@via-ds/components/tabs";
 import { Icon } from "@via-ds/icons";
 import DataModelTab from "@/components/data-model/DataModelTab";
+import AuditTrailTab from "@/components/audit/AuditTrailTab";
 import {
   ABOUT_TAB_ID,
+  AUDIT_TAB_ID,
   DATA_MODEL_TAB_ID,
   INGESTION_TAB_ID,
   OVERVIEW_TAB_ID,
@@ -121,6 +123,8 @@ export default function AppShell() {
                   <QuarantineTab onNavigate={shell.handleTabChange} />
                 ) : tab.id === POLICIES_TAB_ID ? (
                   <PoliciesTab onNavigate={shell.handleTabChange} />
+                ) : tab.id === AUDIT_TAB_ID ? (
+                  <AuditTrailTab />
                 ) : tab.id === ABOUT_TAB_ID ? (
                   <AboutTab onNavigate={shell.handleTabChange} />
                 ) : (

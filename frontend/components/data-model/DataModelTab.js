@@ -11,7 +11,6 @@ import PublishReview from "@/components/data-model/PublishReview";
 import RuleEditor from "@/components/data-model/RuleEditor";
 import SchemaSection from "@/components/data-model/SchemaSection";
 import { APPLY_STAGES, NOTICE_MS, useSchemaRules } from "@/components/data-model/useSchemaRules";
-import { useMigrationData } from "@/lib/MigrationDataContext";
 import BlockingLoader from "@/components/shared/BlockingLoader";
 import BlockingMessage from "@/components/shared/BlockingMessage";
 
@@ -43,7 +42,6 @@ function Fact({ label, value, note }) {
  */
 export default function DataModelTab() {
   const rules = useSchemaRules();
-  const { live, quarantine } = useMigrationData();
   const [isJsonOpen, setIsJsonOpen] = useState(false);
   const { published } = rules;
 
@@ -92,8 +90,7 @@ export default function DataModelTab() {
         <PublishReview
           collection={published.collection}
           changes={rules.changes}
-          liveCount={live.length}
-          quarantineCount={quarantine.length}
+          status={rules.publishStatus}
           onApply={rules.handleApply}
           onBack={rules.handleBackToEditing}
         />
