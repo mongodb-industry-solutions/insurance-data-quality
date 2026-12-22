@@ -242,3 +242,5 @@ frontend/next-env.d.ts
 
 # Miscellaneous
 ignore/
+
+tmp.txt
